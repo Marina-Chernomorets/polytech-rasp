@@ -23,11 +23,21 @@ async function initSchedule() {
   const isCustomUser = localStorage.getItem('poly_is_custom') === 'true';
   if (!isCustomUser) {
     try {
-      const res = await fetch('./schedule.json', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.grid) {
-          localStorage.setItem('poly_schedule', JSON.stringify(data));
+      const resMain = await fetch('./schedule.json', { cache: 'no-store' });
+      if (resMain.ok) {
+        const dataMain = await resMain.json();
+        if (dataMain && dataMain.grid) {
+          localStorage.setItem('poly_schedule', JSON.stringify(dataMain));
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const resSess = await fetch('./session.json', { cache: 'no-store' });
+      if (resSess.ok) {
+        const dataSess = await resSess.json();
+        if (dataSess && dataSess.grid) {
+          localStorage.setItem('poly_session', JSON.stringify(dataSess));
         }
       }
     } catch (e) {}
@@ -35,17 +45,40 @@ async function initSchedule() {
   render();
 }
 
+function collectFromGrid(raw, dow, iso, outArray) {
+  if (!raw || !raw.grid || !raw.grid[dow]) return;
+  const dayGrid = raw.grid[dow];
+  Object.keys(dayGrid).forEach(function(pairNum) {
+    const list = dayGrid[pairNum] || [];
+    list.forEach(function(lesson) {
+      if ((!lesson.df || iso >= lesson.df) && (!lesson.dt || iso <= lesson.dt)) {
+        const auds = lesson.auditories || [];
+        const rooms = auds.map(function(a) { return a.title.replace(/<[^>]*>/g, ''); }).join(', ');
+        outArray.push({
+          pair: pairNum,
+          title: lesson.sbj || 'Без названия',
+          type: lesson.type || '',
+          room: rooms || lesson.location || '',
+          teacher: lesson.teacher || ''
+        });
+      }
+    });
+  });
+}
+
 function render() {
   const iso = toIsoDate(currentDate);
   document.getElementById('dayName').textContent = currentDate.toLocaleDateString('ru-RU', { weekday: 'long' });
   document.getElementById('dateText').textContent = currentDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  const raw = JSON.parse(localStorage.getItem('poly_schedule') || 'null');
+  const rawMain = JSON.parse(localStorage.getItem('poly_schedule') || 'null');
+  const rawSess = JSON.parse(localStorage.getItem('poly_session') || 'null');
   const custom = JSON.parse(localStorage.getItem('poly_custom') || '{}');
   const hwMap = JSON.parse(localStorage.getItem('poly_hw') || '{}');
 
-  if (raw && raw.group && raw.group.title) {
-    document.getElementById('groupLabel').textContent = 'Группа ' + raw.group.title;
+  const groupObj = (rawMain && rawMain.group) || (rawSess && rawSess.group);
+  if (groupObj && groupObj.title) {
+    document.getElementById('groupLabel').textContent = 'Группа ' + groupObj.title;
   } else {
     document.getElementById('groupLabel').textContent = 'Группа не загружена';
   }
@@ -53,25 +86,8 @@ function render() {
   const dow = currentDate.getDay() === 0 ? 7 : currentDate.getDay();
   const items = [];
 
-  if (raw && raw.grid && raw.grid[dow]) {
-    const dayGrid = raw.grid[dow];
-    Object.keys(dayGrid).forEach(function(pairNum) {
-      const list = dayGrid[pairNum] || [];
-      list.forEach(function(lesson) {
-        if ((!lesson.df || iso >= lesson.df) && (!lesson.dt || iso <= lesson.dt)) {
-          const auds = lesson.auditories || [];
-          const rooms = auds.map(function(a) { return a.title.replace(/<[^>]*>/g, ''); }).join(', ');
-          items.push({
-            pair: pairNum,
-            title: lesson.sbj || 'Без названия',
-            type: lesson.type || '',
-            room: rooms || lesson.location || '',
-            teacher: lesson.teacher || ''
-          });
-        }
-      });
-    });
-  }
+  collectFromGrid(rawMain, dow, iso, items);
+  collectFromGrid(rawSess, dow, iso, items);
 
   if (custom[iso]) {
     custom[iso].forEach(function(c) { items.push(c); });

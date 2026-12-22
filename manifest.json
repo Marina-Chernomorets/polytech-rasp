@@ -1,0 +1,15 @@
+{
+  "name": "Политех • Расписание и ДЗ",
+  "short_name": "Политех ДЗ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#121418",
+  "theme_color": "#121418",
+  "icons": [
+    {
+      "src": "https://mospolytech.ru",
+      "sizes": "64x64",
+      "type": "image/x-icon"
+    }
+  ]
+}

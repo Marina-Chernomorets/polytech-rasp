@@ -1,4 +1,5 @@
-const CACHE_NAME = 'poly-pwa-v7';
+javascript
+const CACHE_NAME = 'poly-pwa-v10';
 const STATIC_ASSETS = [
   './',
   './index.html',

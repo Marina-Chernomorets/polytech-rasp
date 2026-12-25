@@ -1,5 +1,5 @@
-const CACHE_NAME = 'poly-pwa-v5';
-const STATIC_ASSETS = ['./', './index.html', './app.js', './manifest.json'];
+const CACHE_NAME = 'poly-pwa-v4';
+const STATIC_ASSETS = ['./', './index.html', './manifest.json', './schedule.json'];
 
 self.addEventListener('install', event => {
   self.skipWaiting();
@@ -14,12 +14,13 @@ self.addEventListener('activate', event => {
       Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
     )
   );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-   if (url.pathname.endsWith('schedule.json') || url.pathname.endsWith('session.json')) {
+  if (url.pathname.endsWith('schedule.json')) {
     event.respondWith(
       fetch(event.request)
         .then(res => {

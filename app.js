@@ -23,7 +23,7 @@ async function initSchedule() {
   const isCustomUser = localStorage.getItem('poly_is_custom') === 'true';
   if (!isCustomUser) {
     try {
-      const resMain = await fetch('./schedule.json', { cache: 'no-store' });
+      const resMain = await fetch('./schedule.json?t=' + Date.now(), { cache: 'no-store' });
       if (resMain.ok) {
         const dataMain = await resMain.json();
         if (dataMain && dataMain.grid) {
@@ -33,7 +33,7 @@ async function initSchedule() {
     } catch (e) {}
 
     try {
-      const resSess = await fetch('./session.json', { cache: 'no-store' });
+      const resSess = await fetch('./session.json?t=' + Date.now(), { cache: 'no-store' });
       if (resSess.ok) {
         const dataSess = await resSess.json();
         if (dataSess && dataSess.grid) {
@@ -47,15 +47,25 @@ async function initSchedule() {
 
 function collectFromGrid(raw, dow, iso, outArray) {
   if (!raw || !raw.grid) return;
-  const dayGrid = raw.grid[dow] || raw.grid[iso];
+
+  const dayKey = String(dow);
+  const dayGrid = raw.grid[dayKey] || raw.grid[iso];
   if (!dayGrid) return;
 
   Object.keys(dayGrid).forEach(function(pairNum) {
-    const list = dayGrid[pairNum] || [];
+    const list = dayGrid[pairNum];
+    if (!Array.isArray(list)) return;
+
     list.forEach(function(lesson) {
-      if ((!lesson.df || iso >= lesson.df) && (!lesson.dt || iso <= lesson.dt)) {
-        const auds = lesson.auditories || [];
-        const rooms = auds.map(function(a) { return a.title.replace(/<[^>]*>/g, ''); }).join(', ');
+      const df = lesson.df ? String(lesson.df).slice(0, 10) : '';
+      const dt = lesson.dt ? String(lesson.dt).slice(0, 10) : '';
+
+      if ((!df || iso >= df) && (!dt || iso <= dt)) {
+        const auds = Array.isArray(lesson.auditories) ? lesson.auditories : new Array();
+        const rooms = auds.map(function(a) {
+          return String(a.title || '').replace(/<[^>]*>/g, '').trim();
+        }).filter(Boolean).join(', ');
+
         outArray.push({
           pair: pairNum,
           title: lesson.sbj || 'Без названия',
@@ -86,7 +96,7 @@ function render() {
   }
 
   const dow = currentDate.getDay() === 0 ? 7 : currentDate.getDay();
-  const items = [];
+  const items = new Array();
 
   collectFromGrid(rawMain, dow, iso, items);
   collectFromGrid(rawSess, dow, iso, items);
@@ -220,7 +230,7 @@ document.getElementById('closeAddBtn').addEventListener('click', function() {
 document.getElementById('saveCustomBtn').addEventListener('click', function() {
   const iso = toIsoDate(currentDate);
   const custom = JSON.parse(localStorage.getItem('poly_custom') || '{}');
-  if (!custom[iso]) custom[iso] = [];
+  if (!custom[iso]) custom[iso] = new Array();
   custom[iso].push({
     pair: document.getElementById('addPairNum').value,
     title: document.getElementById('addTitle').value.trim() || 'Пара',
@@ -277,15 +287,12 @@ document.getElementById('resetJsonBtn').addEventListener('click', async function
   alert('Возвращено встроенное расписание.');
   document.querySelector('nav button[data-tab="schedule"]').click();
 });
-
 document.getElementById('backupBtn').addEventListener('click', async function() {
-  const hw = localStorage.getItem('poly_hw') || '{}';
-  await navigator.clipboard.writeText(hw);
-  alert('Все заметки ДЗ скопированы в буфер обмена.');
+const hw = localStorage.getItem('poly_hw') || '{}';
+await navigator.clipboard.writeText(hw);
+alert('Все заметки ДЗ скопированы в буфер обмена.');
 });
-
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js');
+navigator.serviceWorker.register('./sw.js');
 }
-
 initSchedule();

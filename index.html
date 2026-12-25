@@ -6,8 +6,6 @@
   <meta name="theme-color" content="#121418" />
   <title>Политех • Расписание и ДЗ</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
   <style>
     :root {
       --bg: #121418;
@@ -101,10 +99,6 @@
       background: var(--card); width: 100%; max-width: 600px; border-radius: 18px 18px 0 0;
       padding: 18px; border-top: 1px solid var(--border);
     }
-    #installBtn {
-      display: none;
-      margin-bottom: 10px;
-    }
   </style>
 </head>
 <body>
@@ -112,24 +106,22 @@
 <header id="scheduleHeader">
   <div class="top-row">
     <span class="group-badge" id="groupLabel">Загрузка...</span>
-    <button onclick="goToday()" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;">Сегодня</button>
+    <button id="todayBtn" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;">Сегодня</button>
   </div>
   <div class="date-nav">
-    <button onclick="changeDay(-1)">←</button>
+    <button id="prevDayBtn">←</button>
     <div class="date-title">
       <strong id="dayName">Понедельник</strong>
       <span id="dateText">01.01.2026</span>
     </div>
-    <button onclick="changeDay(1)">→</button>
+    <button id="nextDayBtn">→</button>
   </div>
 </header>
 
 <main>
-  <button id="installBtn" class="btn-primary" onclick="installPwa()">Установить приложение</button>
-
   <section id="tab-schedule" class="tab-view active">
     <div id="lessonsList"></div>
-    <button class="btn-secondary" onclick="openAddModal()">+ Добавить пару на этот день вручную</button>
+    <button class="btn-secondary" id="openAddBtn">+ Добавить пару на этот день вручную</button>
   </section>
 
   <section id="tab-hub" class="tab-view">
@@ -151,12 +143,12 @@
   <section id="tab-settings" class="tab-view">
     <h3 style="margin-top:4px;">Своё расписание (опционально)</h3>
     <p style="font-size:13px;color:var(--muted);line-height:1.4;">
-      По умолчанию загружается встроенное расписание из файла <b>schedule.json</b>. Если ты из другой группы — вставь свой JSON с <b>rasp.dmami.ru</b> ниже.
+      По умолчанию загружается расписание из <b>schedule.json</b> и <b>session.json</b>. Если ты из другой группы — вставь свой JSON с <b>rasp.dmami.ru</b> ниже.
     </p>
     <textarea id="jsonInput" rows="6" placeholder="Вставь JSON расписания сюда..."></textarea>
-    <button class="btn-primary" onclick="importPolytechJson()">Загрузить своё расписание</button>
-    <button class="btn-secondary" onclick="resetToDefaultSchedule()">Вернуть встроенное расписание</button>
-    <button class="btn-secondary" onclick="exportBackup()">Скопировать резервную копию ДЗ</button>
+    <button class="btn-primary" id="importJsonBtn">Загрузить своё расписание</button>
+    <button class="btn-secondary" id="resetJsonBtn">Вернуть встроенное расписание</button>
+    <button class="btn-secondary" id="backupBtn">Скопировать резервную копию ДЗ</button>
   </section>
 </main>
 
@@ -165,9 +157,9 @@
     <strong id="hwModalTitle" style="font-size:16px;">Заметка / ДЗ</strong>
     <p id="hwModalSub" style="font-size:12px;color:var(--muted);margin:4px 0 8px;"></p>
     <textarea id="hwText" rows="5" placeholder="Что задали, что принести, ссылка на конспект..."></textarea>
-    <button class="btn-primary" onclick="saveHw()">Сохранить</button>
-    <button class="btn-secondary" onclick="shareHw()">Поделиться ДЗ</button>
-    <button class="btn-secondary" onclick="closeModal('hwModal')">Закрыть</button>
+    <button class="btn-primary" id="saveHwBtn">Сохранить</button>
+    <button class="btn-secondary" id="shareHwBtn">Поделиться ДЗ</button>
+    <button class="btn-secondary" id="closeHwBtn">Закрыть</button>
   </div>
 </div>
 
@@ -187,302 +179,17 @@
     <input id="addType" placeholder="Тип (Лекция / Практика / Лаб.)" />
     <input id="addRoom" placeholder="Аудитория (например, Пр 2611)" />
     <input id="addTeacher" placeholder="Преподаватель" />
-    <button class="btn-primary" onclick="saveCustomLesson()">Добавить</button>
-    <button class="btn-secondary" onclick="closeModal('addModal')">Отмена</button>
+    <button class="btn-primary" id="saveCustomBtn">Добавить</button>
+    <button class="btn-secondary" id="closeAddBtn">Отмена</button>
   </div>
 </div>
 
 <nav>
-  <button class="active" onclick="switchTab('schedule', this)"><span class="ico">📅</span>Расписание</button>
-  <button onclick="switchTab('hub', this)"><span class="ico">🎓</span>Политех</button>
-  <button onclick="switchTab('settings', this)"><span class="ico">⚙️</span>Настройки</button>
+  <button class="active" data-tab="schedule"><span class="ico">📅</span>Расписание</button>
+  <button data-tab="hub"><span class="ico">🎓</span>Политех</button>
+  <button data-tab="settings"><span class="ico">⚙️</span>Настройки</button>
 </nav>
 
-<script>
-  const PAIR_TIMES = {
-    "1": "09:00 – 10:30", "2": "10:40 – 12:10", "3": "12:20 – 13:50",
-    "4": "14:30 – 16:00", "5": "16:10 – 17:40", "6": "17:50 – 19:20", "7": "19:30 – 21:00"
-  };
-
-  let currentDate = new Date();
-  let activeHwKey = "";
-  let activeHwHeader = "";
-  let deferredPrompt = null;
-
-  function toIsoDate(d) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return y + '-' + m + '-' + day;
-  }
-
-  async function initSchedule() {
-    const isCustomUser = localStorage.getItem('poly_is_custom') === 'true';
-    if (!isCustomUser) {
-      try {
-        const res = await fetch('./schedule.json', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.grid) {
-            localStorage.setItem('poly_schedule', JSON.stringify(data));
-          }
-        }
-      } catch (e) {}
-    }
-    render();
-  }
-
-  function getSchedule() {
-    try {
-      return JSON.parse(localStorage.getItem('poly_schedule') || 'null');
-    } catch (e) { return null; }
-  }
-
-  function hwKey(iso, pair, idx) {
-    return iso + '|' + pair + '|' + idx;
-  }
-
-  function getHw(key) {
-    try {
-      const all = JSON.parse(localStorage.getItem('poly_hw') || '{}');
-      return all[key] || '';
-    } catch (e) { return ''; }
-  }
-
-  function setHw(key, value) {
-    try {
-      const all = JSON.parse(localStorage.getItem('poly_hw') || '{}');
-      if (value) all[key] = value; else delete all[key];
-      localStorage.setItem('poly_hw', JSON.stringify(all));
-    } catch (e) {}
-  }
-
-  function render() {
-    const sched = getSchedule();
-    const iso = toIsoDate(currentDate);
-
-    const days = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
-    document.getElementById('dayName').textContent = days[currentDate.getDay()];
-    document.getElementById('dateText').textContent =
-      String(currentDate.getDate()).padStart(2,'0') + '.' +
-      String(currentDate.getMonth()+1).padStart(2,'0') + '.' +
-      currentDate.getFullYear();
-
-    const groupLabel = document.getElementById('groupLabel');
-    if (sched && sched.group && sched.group.title) {
-      groupLabel.textContent = 'Группа ' + sched.group.title;
-    } else {
-      groupLabel.textContent = 'Расписание';
-    }
-
-    const list = document.getElementById('lessonsList');
-    list.innerHTML = '';
-
-    const dayGrid = sched && sched.grid ? sched.grid[iso] : null;
-    if (!dayGrid) {
-      list.innerHTML = '<div class="empty-state">На этот день пар нет</div>';
-      return;
-    }
-
-    let hasAny = false;
-    for (let pair = 1; pair <= 7; pair++) {
-      const lessons = dayGrid[String(pair)] || [];
-      lessons.forEach((lesson, idx) => {
-        hasAny = true;
-        const card = document.createElement('div');
-        card.className = 'lesson-card';
-
-        const head = document.createElement('div');
-        head.className = 'lesson-head';
-        head.innerHTML = '<span class="pair-time">' + pair + ' пара • ' + PAIR_TIMES[String(pair)] + '</span>' +
-                         '<span class="pair-type">' + (lesson.type || '') + '</span>';
-        card.appendChild(head);
-
-        const title = document.createElement('div');
-        title.className = 'lesson-title';
-        title.textContent = lesson.sbj || 'Без названия';
-        card.appendChild(title);
-
-        const meta = document.createElement('div');
-        meta.className = 'lesson-meta';
-        const parts = [];
-        if (lesson.teacher) parts.push('👤 ' + lesson.teacher);
-        if (lesson.location) parts.push('📍 ' + lesson.location);
-        meta.innerHTML = parts.map(p => '<span>' + p + '</span>').join('');
-        card.appendChild(meta);
-
-        const key = hwKey(iso, pair, idx);
-        const hw = getHw(key);
-        if (hw) {
-          const prev = document.createElement('div');
-          prev.className = 'hw-preview';
-          prev.textContent = hw;
-          card.appendChild(prev);
-        }
-
-        const btn = document.createElement('button');
-        btn.className = 'hw-btn';
-        btn.textContent = hw ? '✏️ Редактировать ДЗ' : '＋ Добавить ДЗ / заметку';
-        btn.onclick = () => openHwModal(key, lesson.sbj + ' • ' + pair + ' пара');
-        card.appendChild(btn);
-
-        list.appendChild(card);
-      });
-    }
-
-    if (!hasAny) {
-      list.innerHTML = '<div class="empty-state">На этот день пар нет</div>';
-    }
-  }
-
-  function changeDay(delta) {
-    currentDate.setDate(currentDate.getDate() + delta);
-    render();
-  }
-
-  function goToday() {
-    currentDate = new Date();
-    render();
-  }
-
-  function switchTab(name, btn) {
-    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
-    document.getElementById('tab-' + name).classList.add('active');
-    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-  }
-
-  function openHwModal(key, header) {
-    activeHwKey = key;
-    activeHwHeader = header;
-    document.getElementById('hwModalTitle').textContent = 'Заметка / ДЗ';
-    document.getElementById('hwModalSub').textContent = header;
-    document.getElementById('hwText').value = getHw(key);
-    document.getElementById('hwModal').classList.add('open');
-  }
-
-  function saveHw() {
-    const val = document.getElementById('hwText').value.trim();
-    setHw(activeHwKey, val);
-    closeModal('hwModal');
-    render();
-  }
-
-  function shareHw() {
-    const text = document.getElementById('hwText').value.trim();
-    if (!text) return;
-    if (navigator.share) {
-      navigator.share({ title: activeHwHeader, text: text }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(text).catch(() => {});
-      alert('Скопировано в буфер обмена');
-    }
-  }
-
-  function closeModal(id) {
-    document.getElementById(id).classList.remove('open');
-  }
-
-  function openAddModal() {
-    document.getElementById('addModal').classList.add('open');
-  }
-
-  function saveCustomLesson() {
-    const pair = document.getElementById('addPairNum').value;
-    const title = document.getElementById('addTitle').value.trim();
-    if (!title) { alert('Введите название предмета'); return; }
-    const type = document.getElementById('addType').value.trim();
-    const room = document.getElementById('addRoom').value.trim();
-    const teacher = document.getElementById('addTeacher').value.trim();
-
-    const iso = toIsoDate(currentDate);
-    let sched = getSchedule();
-    if (!sched || !sched.grid) {
-      sched = { grid: {}, group: { title: '' } };
-    }
-    if (!sched.grid[iso]) {
-      sched.grid[iso] = { "1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[] };
-    }
-    if (!sched.grid[iso][pair]) sched.grid[iso][pair] = [];
-    sched.grid[iso][pair].push({
-      sbj: title, type: type, location: room, teacher: teacher
-    });
-    localStorage.setItem('poly_schedule', JSON.stringify(sched));
-    localStorage.setItem('poly_is_custom', 'true');
-    closeModal('addModal');
-    render();
-  }
-
-  function importPolytechJson() {
-    const raw = document.getElementById('jsonInput').value.trim();
-    if (!raw) return;
-    try {
-      const data = JSON.parse(raw);
-      if (!data || !data.grid) { alert('JSON не содержит поле grid'); return; }
-      localStorage.setItem('poly_schedule', JSON.stringify(data));
-      localStorage.setItem('poly_is_custom', 'true');
-      alert('Расписание загружено');
-      render();
-    } catch (e) {
-      alert('Ошибка парсинга JSON: ' + e.message);
-    }
-  }
-
-  async function resetToDefaultSchedule() {
-    localStorage.removeItem('poly_is_custom');
-    try {
-      const res = await fetch('./schedule.json', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.grid) {
-          localStorage.setItem('poly_schedule', JSON.stringify(data));
-        }
-      }
-    } catch (e) {}
-    render();
-  }
-
-  function exportBackup() {
-    const hw = localStorage.getItem('poly_hw') || '{}';
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(hw).then(() => alert('Резервная копия ДЗ скопирована')).catch(() => {});
-    } else {
-      alert(hw);
-    }
-  }
-
-  // PWA install
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    const btn = document.getElementById('installBtn');
-    if (btn) btn.style.display = 'block';
-  });
-
-  function installPwa() {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.then(() => {
-      deferredPrompt = null;
-      const btn = document.getElementById('installBtn');
-      if (btn) btn.style.display = 'none';
-    });
-  }
-
-  window.addEventListener('appinstalled', () => {
-    const btn = document.getElementById('installBtn');
-    if (btn) btn.style.display = 'none';
-  });
-
-  // Register SW
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
-
-  initSchedule();
-</script>
-
+<script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,25 @@
+ОБНОВЛЕНИЕ PWA «МОЙ ПОЛИТЕХ»
+
+В этом архиве только файлы, необходимые для исправления установки PWA.
+Текущие index.html, app.js, schedule.json и session.json в репозитории сохраняем.
+
+Что сделать в GitHub:
+1. Открой репозиторий https://github.com/Marina-Chernomorets/polytech-rasp
+2. Нажми Add file -> Upload files.
+3. Перетащи из этого архива manifest.json, sw.js, icon-192.png и icon-512.png в корень репозитория.
+4. Если GitHub спросит про замену manifest.json и sw.js — подтверди замену.
+5. Нажми Commit changes.
+
+Важно:
+- Не удаляй app.js, index.html, schedule.json и session.json.
+- Старый файл icon.png не нужен; новый manifest использует icon-192.png и icon-512.png.
+- Папка с файлами должна быть корнем репозитория, а не вложенной папкой.
+
+После публикации:
+1. Открой GitHub Pages сайта в Chrome на Android.
+2. Обнови страницу, затем открой меню браузера.
+3. Выбери «Установить приложение» или «Добавить на главный экран».
+4. Если приложение уже было установлено, сначала открой сайт в браузере и обнови страницу, чтобы браузер получил новую версию service worker.
+
+GitHub Pages должен быть включён для ветки main и корня репозитория:
+Settings -> Pages -> Deploy from a branch -> main -> /(root).
